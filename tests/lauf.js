@@ -341,6 +341,15 @@ async function tFamRabatt(b) {
   });
   ok("Familie mit Kind: Name «mit Mael», Nächte 9 (3 + 3 + 3) für den Familienpreis, Familienrabatt", /Ich \(Manuel\) & Sarah mit Mael/.test(r.aufD) && /9 Nächte \(3 \+ 3 \+ 3\) für CHF 210\.00/.test(r.aufD) && /Ohne Familienpreis: 9 × CHF 70\.00 = CHF 630\.00, Familienrabatt CHF 420\.00/.test(r.aufD), r.aufD.slice(0, 300));
 }
+async function tSummen(b) {   // Summen aller Buchungen in «Einnahmen» (3.41.0.0)
+  const bu = { buchungen: [
+    { name: "Manuel", arr: "2027-01-04", dep: "2027-01-07", pers: 5, betrag: 1000, rechnung: "Anreise\tMo\nFreunde\t3\nReinigung\tCHF 240.–\nKurtaxe Adelboden für die Freunde\tCHF 15.60\nTotal laut Rechner\tCHF 1000.–", bestaetigt: "2026-11-26T12:52" },
+    { name: "Jerome", arr: "2026-05-06", dep: "2026-05-09", pers: 2, betrag: 500, rechnung: "Anreise\tMo\nTotal laut Rechner\tCHF 500.–", bestaetigt: "2026-04-01T12:52", bezahlt: "2026-05-20" }], logbuch: [] };
+  const p = await seite(b, { papi: true, heute: "2026-11-30", buchungen: bu });
+  const r = await p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = summenHtml((n) => String(n || "–")); return { det: !!d.querySelector("details.einn-sum"), zu: !d.querySelector("details").open, t: [...d.querySelectorAll("tbody tr")].map((t) => [...t.children].map((c) => c.textContent.trim()).join(" ")) }; });
+  ok("Summen: einklappbar (zu), Offen/Bezahlt/Gesamt stimmen", r.det && r.zu && /^Offen \(1\) 3 240 15\.6 1015\.6/.test(r.t[0]) && /^Bezahlt \(1\) 3 – – 500/.test(r.t[1]) && /^Gesamt \(2\) 6 240 15\.6 1515\.6/.test(r.t[2]) && p.fehler.length === 0, JSON.stringify(r.t) + p.fehler.join("|"));
+  await p.ctx.close();
+}
 async function tFamEigen(b) {
   const p = await seite(b, { ls: kind("Manuel"), heute: "2026-11-27", familie: { liste: { Manuel: { p: "Sarah", k: [] } } } });
   const r = await p.evaluate(async () => {
@@ -535,7 +544,7 @@ async function tNamenAufraeumen(b) {
 
 (async () => {
   const s = await server(); const b = await chromium.launch();
-  const lauf = [["Dateien", tDateien], ["Start", tStart], ["VerNeu", tVerNeu], ["Control Panel", tControlPanel], ["Gültig ab", tGueltigAb], ["Gültig bis", tGueltigBis], ["Trinkgeld", tTrinkgeld], ["Rechnung an Freunde", tRechnungSchalter], ["Ansicht als", tAnsichtAls], ["Anfrage und Namen", tSchnappschuss], ["Sonderbuchungen", tSonder], ["SondAuf", tSondAufteilung], ["SondListe", tSondListe], ["SondNaechte", tSondNaechte], ["Paar", tPaar], ["Bonus", tBonus], ["Familienrabatt", tFamRabatt], ["FamEigen", tFamEigen], ["SondNaechte2", (b) => tSondNaechte(b, true)], ["SondNotfall", (b) => tSondNaechte(b, false, true)], ["SondGeschw", tSondGeschw], ["Weltcup", tWeltcup], ["VorlageForm", tVorlageForm], ["Preise", tPreise], ["Alte Namen aufräumen", tNamenAufraeumen]];
+  const lauf = [["Dateien", tDateien], ["Start", tStart], ["VerNeu", tVerNeu], ["Control Panel", tControlPanel], ["Gültig ab", tGueltigAb], ["Gültig bis", tGueltigBis], ["Trinkgeld", tTrinkgeld], ["Rechnung an Freunde", tRechnungSchalter], ["Ansicht als", tAnsichtAls], ["Anfrage und Namen", tSchnappschuss], ["Sonderbuchungen", tSonder], ["SondAuf", tSondAufteilung], ["SondListe", tSondListe], ["SondNaechte", tSondNaechte], ["Paar", tPaar], ["Bonus", tBonus], ["Familienrabatt", tFamRabatt], ["FamEigen", tFamEigen], ["Summen", tSummen], ["SondNaechte2", (b) => tSondNaechte(b, true)], ["SondNotfall", (b) => tSondNaechte(b, false, true)], ["SondGeschw", tSondGeschw], ["Weltcup", tWeltcup], ["VorlageForm", tVorlageForm], ["Preise", tPreise], ["Alte Namen aufräumen", tNamenAufraeumen]];
   const nur = process.argv[2];
   for (const [n, f] of lauf) { if (nur && !n.toLowerCase().includes(nur.toLowerCase())) continue; try { await f(b); } catch (e) { ok(n + ": Lauf abgebrochen", false, e.message); } }
   await b.close(); s.close();
