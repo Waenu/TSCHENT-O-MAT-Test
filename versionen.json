@@ -2,6 +2,18 @@
   "_hinweis": "Neueste Version zuoberst. Ziffern: 1. Hauptversion (3 = freigegebene App), 2. neue Funktionen, 3. funktionelle Änderungen, 4. Layout, Texte und Fehlerkorrekturen. Optional «arten»: Neu, Funktion, Fehler, Layout, Text (ohne Angabe wird sie aus der Versionsnummer abgeleitet). Keine geheimen Zugänge hier eintragen.",
   "versionen": [
     {
+      "v": "3.41.0.1",
+      "datum": "2026-11-30",
+      "titel": "Startseite: Kachel heisst «Buchen», Monatsspruch klein darunter",
+      "arten": [
+        "Text",
+        "Layout"
+      ],
+      "punkte": [
+        "Die Kachel mit dem Kalender trägt jetzt den festen Titel «Buchen», damit klar ist, dass sie zum Kalender und Rechner führt. Der Monatsspruch (z. B. «Kuschelzeit: Der perfekte Monat für Entschleunigung. 🔥») steht klein darunter und wechselt wie bisher."
+      ]
+    },
+    {
       "v": "3.41.0.0",
       "datum": "2026-11-30",
       "titel": "Einnahmen: Summen aller Buchungen (offen, bezahlt, gesamt)",
