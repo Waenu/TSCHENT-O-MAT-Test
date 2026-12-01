@@ -367,6 +367,15 @@ async function tTokWaechter(b) {   // Token-Wächter (3.42.0.0)
     t = await lauf2({ b: { status: "completed", conclusion: "failure", updated_at: neu } }); ok("Token-Wächter: Lauf fehlgeschlagen → rot", /fehlgeschlagen/.test(t), t);
     t = await lauf2({ b: { status: "completed", conclusion: "success", updated_at: neu }, s: { status: "completed", conclusion: "failure", updated_at: neu } }); ok("Token-Wächter: Kalender-Abgleich fehlgeschlagen → rot", /Kalender-Abgleich: letzter Lauf fehlgeschlagen/.test(t), t);
   }
+  {
+    const p = await seite(b, { ls: { token: tok, papitoken: tok }, heute: "2026-12-01", api: (u) => (/contents\/einstellungen/.test(u) ? { status: 200 } : null) });
+    const k0 = await p.evaluate(() => document.getElementById("tokWarnKnopf") ? document.getElementById("tokWarnKnopf").innerText.trim() : "");
+    await p.evaluate(() => { tokZeigen(true); document.getElementById("tokAbIn").value = "2027-10-10"; document.getElementById("tokSave").click(); });
+    await p.waitForTimeout(800);
+    const r2 = await p.evaluate(() => ({ ab: localStorage.getItem("tm2t_tokAb"), tok: localStorage.getItem("tm2t_token"), w: document.getElementById("tokWarn").innerText.replace(/\s+/g, " ") }));
+    ok("Token-Wächter: Datum allein speichern (ohne Token), Token bleibt, Knopf «Ablaufdatum eintragen»", /Ablaufdatum eintragen/.test(k0) && r2.ab === "2027-10-10" && r2.tok === tok && /gültig bis/.test(r2.w), k0 + " " + JSON.stringify(r2));
+    await p.ctx.close();
+  }
   r = await mk("2027-11-01", 404); ok("Token-Wächter: 404 → Hinweis auf fehlenden Zugriff", /keinen Zugriff/.test(r.t), r.t);
 }
 async function tFamEigen(b) {
