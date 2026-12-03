@@ -350,6 +350,33 @@ async function tSummen(b) {   // Summen aller Buchungen in «Einnahmen» (3.41.0
   ok("Summen: einklappbar (zu), Offen/Bezahlt/Gesamt stimmen", r.det && r.zu && /^Offen \(1\) 3 240 15\.6 1015\.6/.test(r.t[0]) && /^Bezahlt \(1\) 3 – – 500/.test(r.t[1]) && /^Gesamt \(2\) 6 240 15\.6 1515\.6/.test(r.t[2]) && p.fehler.length === 0, JSON.stringify(r.t) + p.fehler.join("|"));
   await p.ctx.close();
 }
+async function tBelegung(b) {   // eigene belegt.json und Anstoss (3.43.0.0)
+  const tok = "github_pat_" + "A".repeat(30);
+  {
+    const p = await seite(b, { ls: kind("Miriam") }); const urls = [];
+    p.on("request", (q) => { if (/belegt\.json/.test(q.url())) urls.push(q.url()); });
+    await p.route("**/TSCHENT-O-MAT-180264/belegt.json*", (r) => r.fulfill({ status: 404, body: "{}" }));
+    await p.route("**/Tschentomat/belegt.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ belegt: ["2027-03-01"] }) }));
+    await p.evaluate(() => ladeBelegt());
+    ok("Belegung: eigene Datei zuerst, bei Fehler die alte als Reserve", urls.length >= 2 && /TSCHENT-O-MAT-180264\/belegt\.json/.test(urls[0]) && /\/Tschentomat\/belegt\.json/.test(urls[1]) && (await p.evaluate(() => BELEGT.has("2027-03-01"))), urls.join(" | "));
+    await p.ctx.close();
+  }
+  {
+    const p = await seite(b, { ls: { token: tok, papitoken: tok, tokAb: "2027-11-01" }, heute: "2026-12-01", api: (u, m) => (/belegung\.yml\/dispatches/.test(u) && m === "POST" ? { status: 204 } : /contents\/einstellungen/.test(u) ? { status: 200 } : null) });
+    await p.evaluate(async () => { window.TEST_MODUS = false; localStorage.removeItem("tm2t_belegZeit"); await belegAnstossen(true); });
+    const d = p.api.filter((x) => /belegung\.yml\/dispatches/.test(x.url) && x.m === "POST").length;
+    ok("Belegung: Papi startet belegung.yml beim Öffnen", d === 1, "Anstösse: " + d);
+    await p.evaluate(async () => { await belegAnstossen(false); });
+    ok("Belegung: nicht öfter als alle 30 Minuten", p.api.filter((x) => /belegung\.yml\/dispatches/.test(x.url) && x.m === "POST").length === 1);
+    await p.ctx.close();
+  }
+  {
+    const p = await seite(b, { ls: kind("Miriam"), api: () => ({ status: 204 }) });
+    await p.evaluate(async () => { window.TEST_MODUS = false; await belegAnstossen(true); });
+    ok("Belegung: Kinder starten nichts", p.api.filter((x) => /dispatches/.test(x.url)).length === 0);
+    await p.ctx.close();
+  }
+}
 async function tTokWaechter(b) {   // Token-Wächter (3.42.0.0)
   const tok = "github_pat_" + "A".repeat(30);
   const mk = async (ab, status) => { const p = await seite(b, { ls: { token: tok, papitoken: tok, tokAb: ab }, heute: "2026-12-01", api: (u) => (/repos\/Waenu\/TSCHENT-O-MAT-Test\/contents\/einstellungen\.json/.test(u) ? { status } : null) }); await p.waitForTimeout(2200); const t = await p.evaluate(() => { const e = document.getElementById("tokWarn"), d = document.createElement("div"); d.innerHTML = tokVerwHtml(); return (e.hidden ? "[Startseite aus] " : "") + e.innerText.replace(/\s+/g, " ") + " || " + d.textContent.replace(/\s+/g, " "); }); await p.ctx.close(); return { t, f: p.fehler.join("|") }; };
@@ -369,8 +396,8 @@ async function tTokWaechter(b) {   // Token-Wächter (3.42.0.0)
     const lauf = (belegung, sync) => (u) => /contents\/einstellungen/.test(u) ? { status: 200 } : /workflows\/belegung\.yml\/runs/.test(u) ? { body: { workflow_runs: belegung ? [belegung] : [] } } : /workflows\/gaeste-sync\.yml\/runs/.test(u) ? { body: { workflow_runs: sync ? [sync] : [] } } : null;
     const lauf2 = async (a) => { const p = await seite(b, { ls: { token: tok, papitoken: tok, tokAb: "2027-11-01" }, heute: "2026-12-01", api: lauf(a.b, a.s) }); const t = await p.evaluate(async () => { window.TEST_MODUS = false; TOK_ZEIT = 0; await tokWaechter(true); const d = document.createElement("div"); d.innerHTML = tokVerwHtml(); return (document.getElementById("tokWarn").hidden ? "[Startseite aus] " : "") + document.getElementById("tokWarn").innerText.replace(/\s+/g, " ") + " || " + d.textContent.replace(/\s+/g, " "); }); await p.ctx.close(); return t; };
     let t = await lauf2({ b: { status: "completed", conclusion: "success", updated_at: neu } }); ok("Token-Wächter: alles in Ordnung → Startseite ruhig, keine Zeile zur Belegung", /\[Startseite aus\]/.test(t) && !/Belegung/.test(t) && !/🔴|🟡/.test(t), t);
-    t = await lauf2({ b: { status: "completed", conclusion: "success", updated_at: new Date(Date.now() - 30 * 3600000).toISOString() } }); ok("Token-Wächter: Belegung seit 30 Stunden nicht gelaufen → keine Meldung (wird nicht mehr überwacht)", /\[Startseite aus\]/.test(t) && !/Belegung/.test(t) && !/🔴|🟡/.test(t), t);
-    t = await lauf2({ b: { status: "completed", conclusion: "failure", updated_at: neu } }); ok("Token-Wächter: Lauf der Belegungskopie fehlgeschlagen → keine Meldung", !/🔴|🟡/.test(t), t);
+    t = await lauf2({ b: { status: "completed", conclusion: "success", updated_at: new Date(Date.now() - 30 * 3600000).toISOString() } }); ok("Token-Wächter: Belegung seit 30 Stunden nicht gelaufen → keine Meldung (nur Fehler zählen)", /\[Startseite aus\]/.test(t) && !/Belegung/.test(t) && !/🔴|🟡/.test(t), t);
+    t = await lauf2({ b: { status: "completed", conclusion: "failure", updated_at: neu } }); ok("Token-Wächter: Lauf der Belegung fehlgeschlagen → rot", /Belegung aus Airbnb: letzter Lauf fehlgeschlagen/.test(t) && /🔴/.test(t), t);
     t = await lauf2({ b: { status: "completed", conclusion: "success", updated_at: neu }, s: { status: "completed", conclusion: "failure", updated_at: neu } }); ok("Token-Wächter: Kalender-Abgleich fehlgeschlagen → rot", /Kalender-Abgleich: letzter Lauf fehlgeschlagen/.test(t), t);
   }
   {
@@ -578,7 +605,7 @@ async function tNamenAufraeumen(b) {
 
 (async () => {
   const s = await server(); const b = await chromium.launch();
-  const lauf = [["Dateien", tDateien], ["Start", tStart], ["VerNeu", tVerNeu], ["Control Panel", tControlPanel], ["Gültig ab", tGueltigAb], ["Gültig bis", tGueltigBis], ["Trinkgeld", tTrinkgeld], ["Rechnung an Freunde", tRechnungSchalter], ["Ansicht als", tAnsichtAls], ["Anfrage und Namen", tSchnappschuss], ["Sonderbuchungen", tSonder], ["SondAuf", tSondAufteilung], ["SondListe", tSondListe], ["SondNaechte", tSondNaechte], ["Paar", tPaar], ["Bonus", tBonus], ["Familienrabatt", tFamRabatt], ["FamEigen", tFamEigen], ["Summen", tSummen], ["Token-Wächter", tTokWaechter], ["SondNaechte2", (b) => tSondNaechte(b, true)], ["SondNotfall", (b) => tSondNaechte(b, false, true)], ["SondGeschw", tSondGeschw], ["Weltcup", tWeltcup], ["VorlageForm", tVorlageForm], ["Preise", tPreise], ["Alte Namen aufräumen", tNamenAufraeumen]];
+  const lauf = [["Dateien", tDateien], ["Belegung", tBelegung], ["Start", tStart], ["VerNeu", tVerNeu], ["Control Panel", tControlPanel], ["Gültig ab", tGueltigAb], ["Gültig bis", tGueltigBis], ["Trinkgeld", tTrinkgeld], ["Rechnung an Freunde", tRechnungSchalter], ["Ansicht als", tAnsichtAls], ["Anfrage und Namen", tSchnappschuss], ["Sonderbuchungen", tSonder], ["SondAuf", tSondAufteilung], ["SondListe", tSondListe], ["SondNaechte", tSondNaechte], ["Paar", tPaar], ["Bonus", tBonus], ["Familienrabatt", tFamRabatt], ["FamEigen", tFamEigen], ["Summen", tSummen], ["Token-Wächter", tTokWaechter], ["SondNaechte2", (b) => tSondNaechte(b, true)], ["SondNotfall", (b) => tSondNaechte(b, false, true)], ["SondGeschw", tSondGeschw], ["Weltcup", tWeltcup], ["VorlageForm", tVorlageForm], ["Preise", tPreise], ["Alte Namen aufräumen", tNamenAufraeumen]];
   const nur = process.argv[2];
   for (const [n, f] of lauf) { if (nur && !n.toLowerCase().includes(nur.toLowerCase())) continue; try { await f(b); } catch (e) { ok(n + ": Lauf abgebrochen", false, e.message); } }
   await b.close(); s.close();
