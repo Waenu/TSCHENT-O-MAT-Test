@@ -406,7 +406,7 @@ async function tTokWaechter(b) {   // Token-Wächter (3.42.0.0)
     await p.evaluate(() => { tokZeigen(true); document.getElementById("tokAbIn").value = "2027-10-10"; document.getElementById("tokSave").click(); });
     await p.waitForTimeout(800);
     const r2 = await p.evaluate(() => ({ ab: localStorage.getItem("tm2t_tokAb"), tok: localStorage.getItem("tm2t_token"), w: (() => { const d = document.createElement("div"); d.innerHTML = tokVerwHtml(); return d.textContent.replace(/\s+/g, " "); })() }));
-    ok("Token-Wächter: Datum allein speichern (ohne Token), Token bleibt, Knopf «Ablaufdatum eintragen»", /Ablaufdatum eintragen/.test(k0) && r2.ab === "2027-10-10" && r2.tok === tok && /gültig bis/.test(r2.w), k0 + " " + JSON.stringify(r2));
+    ok("Token-Wächter: Datum allein speichern (ohne Token), Token bleibt, Knopf ohne Datum-Hinweis im Testmodus (3.43.0.1)", !/Ablaufdatum eintragen/.test(k0) && r2.ab === "2027-10-10" && r2.tok === tok && /gültig bis/.test(r2.w), k0 + " " + JSON.stringify(r2));
     await p.ctx.close();
   }
   r = await mk("2027-11-01", 404); ok("Token-Wächter: 404 → Hinweis auf fehlenden Zugriff", /keinen Zugriff/.test(r.t), r.t);
