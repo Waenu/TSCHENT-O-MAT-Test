@@ -565,6 +565,16 @@ async function tMami(b) {   // Marianne: Kurtaxe-Ansicht, nur Ansehen (3.50.0.0)
   const r4 = await o.evaluate(() => ({ feld: !!document.getElementById("mamiKey"), karten: document.querySelectorAll("#mamiKasten .mami-b").length }));
   ok("Marianne: ohne Schlüssel fragt die Ansicht danach, die Aufenthalte sind trotzdem sichtbar", r4.feld && r4.karten === 2, JSON.stringify(r4));
   await o.ctx.close();
+  {   // Chip «Marianne» in der orangen Testleiste und zurück zu Papi (3.50.0.1)
+    const q = await seite(b, { ls: papiLs, papi: true, heute: "2026-12-20", buchungen: buch });
+    await q.click('[data-tans="Marianne"]'); await warte(q, 2500);
+    const m = await q.evaluate(() => ({ mami: mamiAn(), knopf: !document.getElementById("btnMami").hidden, balken: /Ansicht: Marianne/.test(document.getElementById("testBalken").innerText), token: !!TOKEN }));
+    ok("Testleiste: Chip «Marianne» zeigt Mariannes Ansicht mit dem Knopf «Kurtaxe»", m.mami && m.knopf && m.balken && !m.token, JSON.stringify(m));
+    await q.click('[data-tans="Papi"]'); await warte(q, 2500);
+    const z = await q.evaluate(() => ({ mami: mamiAn(), token: !!TOKEN, knopf: document.getElementById("btnMami").hidden }));
+    ok("Testleiste: «Zurück zu Papi» beendet Mariannes Ansicht", !z.mami && z.token && z.knopf === true, JSON.stringify(z));
+    await q.ctx.close();
+  }
   const pa = await seite(b, { ls: papiLs, papi: true, heute: "2026-12-20", buchungen: buch });
   const r5 = await pa.evaluate(() => document.getElementById("btnMami").hidden);
   ok("Papi und Kinder sehen den Knopf «Kurtaxe» nicht", r5 === true); await pa.ctx.close();
